@@ -6,7 +6,9 @@ Build recipes for native libraries. Each recipe compiles one library from its pr
 
 `dawn/build.sh` builds [Dawn](https://dawn.googlesource.com/dawn), Google's WebGPU implementation, as one shared library. Dawn's own releases hold static libraries only.
 
-The build uses the settings of Dawn's release build, which Dawn keeps in its `.github/workflows/dawn-ci.cmake`, and changes two things: it asks for one shared library, and it leaves out tests, samples and command-line tools.
+The script pins a Chrome version and the Dawn commit that version is built with, which Chromium's `DEPS` file names as `dawn_revision`.
+
+The build uses the settings of Dawn's release build, which Dawn keeps in its `.github/workflows/dawn-ci.cmake`, and changes three things: it asks for one shared library, it leaves out tests, samples and command-line tools, and on Windows it links Microsoft's C++ runtime into the DLLs, so they need nothing installed.
 
 On macOS, you need git, a C++20 compiler and Python 3:
 

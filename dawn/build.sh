@@ -7,12 +7,14 @@
 # It needs git, a C++20 compiler and Python 3. CMake and Ninja are installed into work/ at pinned versions, so
 # a run here and a run in CI use the same ones. For Linux, run dawn/build-linux.sh, which runs this script in a
 # pinned container. On Windows, run it in Git Bash, with Visual Studio's C++ tools installed.
-# To adopt a new Dawn version: change `commit` and run this. It ends by loading the library it built.
+# To adopt a new Dawn version: change `chrome` and `commit` and run this. It ends by loading the library it built.
 set -euo pipefail
 cd -P "$(dirname "$0")/.."
 
-# The commit behind Dawn's release v20261124.184352, from https://github.com/google/dawn/releases.
-commit=f90919280a8bf4abd0f89132d81bceb0792f7b45
+# The Dawn commit that this version of Chrome is built with. Chromium's DEPS file names it as dawn_revision:
+# https://chromium.googlesource.com/chromium/src/+/refs/tags/<chrome>/DEPS
+chrome=159.0.8154.34
+commit=69bfa246b5d7369f73c807d37648e25370f4db40
 cmake_version=4.4.5
 ninja_version=1.13.2
 
@@ -65,20 +67,25 @@ echo "dawn: install CMake $cmake_version and Ninja $ninja_version into work/"
 PATH=$work/tools/$programs:$PATH
 python -m pip install --quiet --disable-pip-version-check "cmake==$cmake_version" "ninja==$ninja_version"
 
-echo "dawn: fetch Dawn at $commit"
+echo "dawn: fetch Dawn at $commit, the one in Chrome $chrome"
 git init --quiet "$work/source"
-git -C "$work/source" fetch --quiet --depth 1 https://github.com/google/dawn.git "$commit"
-git -C "$work/source" -c advice.detachedHead=false checkout --quiet FETCH_HEAD
+# Chrome's commits are on release branches, which Dawn's GitHub mirror doesn't have.
+git -C "$work/source" fetch --quiet --depth 1 https://dawn.googlesource.com/dawn "$commit"
+# Without the autocrlf setting, git on Windows rewrites line endings, and the license would differ by system.
+git -C "$work/source" -c advice.detachedHead=false -c core.autocrlf=false checkout --quiet FETCH_HEAD
 
 echo "dawn: configure for $target"
 # dawn-ci.cmake holds the settings of Dawn's own release build, including fetching Dawn's dependencies.
 # The rest asks for one shared library instead of static ones and leaves out everything that isn't the library.
+# The last line has an effect only on Windows: it links Microsoft's C++ runtime into the DLLs, which otherwise
+# need it installed on the machine that loads them. Abseil, one of Dawn's dependencies, has its own setting.
 logged "$work/configure.log" \
   cmake -S "$work/source" -B "$work/build" "${generate[@]}" -C "$work/source/.github/workflows/dawn-ci.cmake" \
   -DCMAKE_BUILD_TYPE=Release \
   -DDAWN_BUILD_MONOLITHIC_LIBRARY=SHARED \
   -DDAWN_BUILD_SAMPLES=OFF -DDAWN_BUILD_TESTS=OFF -DDAWN_USE_GLFW=OFF \
-  -DTINT_BUILD_TESTS=OFF -DTINT_BUILD_CMD_TOOLS=OFF
+  -DTINT_BUILD_TESTS=OFF -DTINT_BUILD_CMD_TOOLS=OFF \
+  -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DABSL_MSVC_STATIC_RUNTIME=ON
 
 echo "dawn: build"
 logged "$work/build.log" cmake --build "$work/build" --config Release --target "${targets[@]}"
