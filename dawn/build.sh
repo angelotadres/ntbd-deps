@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Builds Dawn, Google's WebGPU implementation, as one shared library for the machine this runs on, from Dawn's
-# source at a pinned commit. The result is out/dawn/<target>/, holding the library and Dawn's license, where
-# <target> names the system and processor, such as osx-arm64. On Windows it also holds the shader compiler
-# Dawn loads.
+# source at a pinned commit. The result is out/dawn/<target>/, where <target> names the system and processor,
+# such as osx-arm64. It holds the library, Dawn's license and the licenses of the projects compiled into the
+# library. On Windows it also holds the shader compiler Dawn loads. On macOS and Linux the library is stripped
+# of its symbol table, and out/dawn/<target>-unstripped/ holds it as built, for reading a crash inside Dawn.
 #
 # It needs git, a C++20 compiler and Python 3. CMake and Ninja are installed into work/ at pinned versions, so
 # a run here and a run in CI use the same ones. For Linux, run dawn/build-linux.sh, which runs this script in a
@@ -19,13 +20,14 @@ cmake_version=4.4.5
 ninja_version=1.13.2
 
 # What differs by system: the name of Python, where a Python environment keeps its programs, what CMake
-# generates, what it builds, and where the build leaves the files that go into the output folder.
-python=python3 programs=bin generate=(-G Ninja) targets=(webgpu_dawn) built=src/dawn/native
+# generates, what it builds, where the build leaves the files that go into the output folder, and the command
+# that strips a library of the symbols it doesn't need to be loaded. A Windows DLL has none to strip.
+python=python3 programs=bin generate=(-G Ninja) targets=(webgpu_dawn) built=src/dawn/native strip=()
 case "$(uname -s)-$(uname -m)" in
-  Darwin-arm64) target=osx-arm64 files=(libwebgpu_dawn.dylib) ;;
-  Darwin-x86_64) target=osx-x64 files=(libwebgpu_dawn.dylib) ;;
-  Linux-x86_64) target=linux-x64 files=(libwebgpu_dawn.so) ;;
-  Linux-aarch64) target=linux-arm64 files=(libwebgpu_dawn.so) ;;
+  Darwin-arm64) target=osx-arm64 files=(libwebgpu_dawn.dylib) strip=(strip -x) ;;
+  Darwin-x86_64) target=osx-x64 files=(libwebgpu_dawn.dylib) strip=(strip -x) ;;
+  Linux-x86_64) target=linux-x64 files=(libwebgpu_dawn.so) strip=(strip --strip-unneeded) ;;
+  Linux-aarch64) target=linux-arm64 files=(libwebgpu_dawn.so) strip=(strip --strip-unneeded) ;;
   MINGW*|MSYS*)
     # The build is for the processor type of the Python that runs it, whatever the machine's own is: CMake is
     # installed by that Python, and the check at the end loads the library into it.
@@ -59,7 +61,7 @@ logged() {
   fi
   exit 1
 }
-rm -rf "$work" "out/dawn/$target"
+rm -rf "$work" "out/dawn/$target" "out/dawn/$target-unstripped"
 mkdir -p "$work" "out/dawn/$target"
 
 echo "dawn: install CMake $cmake_version and Ninja $ninja_version into work/"
@@ -77,6 +79,9 @@ git -C "$work/source" -c advice.detachedHead=false -c core.autocrlf=false -c cor
   checkout --quiet FETCH_HEAD
 
 echo "dawn: configure for $target"
+# Asks CMake to describe the build it sets up, which dawn/notices.py reads.
+mkdir -p "$work/build/.cmake/api/v1/query"
+touch "$work/build/.cmake/api/v1/query/codemodel-v2"
 # dawn-ci.cmake holds the settings of Dawn's own release build, including fetching Dawn's dependencies.
 # The rest asks for one shared library instead of static ones and leaves out everything that isn't the library.
 # The last line has an effect only on Windows: it links Microsoft's C++ runtime into the DLLs, which otherwise
@@ -94,6 +99,12 @@ logged "$work/build.log" cmake --build "$work/build" --config Release --target "
 
 for file in "${files[@]}"; do cp "$work/build/$built/$file" "out/dawn/$target/"; done
 cp "$work/source/LICENSE" "out/dawn/$target/"
+python dawn/notices.py "$work/source" "$work/build" "out/dawn/$target/THIRD-PARTY-NOTICES.txt" "${targets[@]}"
+if [ "${#strip[@]}" -gt 0 ]; then
+  mkdir "out/dawn/$target-unstripped"
+  cp "out/dawn/$target/${files[0]}" "out/dawn/$target-unstripped/"
+  "${strip[@]}" "out/dawn/$target/${files[0]}"
+fi
 
 echo "dawn: check that the library loads"
 python dawn/smoke.py "out/dawn/$target/${files[0]}"

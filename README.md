@@ -30,10 +30,18 @@ dawn/build.sh
 
 On macOS and Linux the build is for the processor of the machine it runs on. On Windows it is for the processor type of the Python that runs it, so an x64 Python on an arm64 machine gives an x64 library.
 
-The library and Dawn's license land in `out/dawn/<target>/`, where `<target>` names the system and processor. On Windows, `dxcompiler.dll` lands there too: Dawn's release settings use Microsoft's shader compiler for Direct3D 12, and Dawn loads it from beside its own library. The script ends by loading the library and creating a WebGPU instance with it, so a build that produces an unusable library fails.
+The result lands in `out/dawn/<target>/`, where `<target>` names the system and processor:
+
+- The library. On macOS and Linux it is stripped of its symbol table, and `out/dawn/<target>-unstripped/` holds it as built, for reading a crash inside Dawn.
+- On Windows, `dxcompiler.dll`: Dawn's release settings use Microsoft's shader compiler for Direct3D 12, and Dawn loads it from beside its own library.
+- `LICENSE`, Dawn's license, and `THIRD-PARTY-NOTICES.txt`, the licenses of the projects compiled into the library. `dawn/notices.py` collects them from CMake's description of the build, and fails the build if one of those projects has no license file.
+
+The script ends by loading the library and creating a WebGPU instance with it, so a build that produces an unusable library fails.
 
 The targets are `osx-arm64`, `osx-x64`, `linux-x64`, `linux-arm64`, `win-x64` and `win-arm64`. The [Dawn workflow](.github/workflows/dawn.yml) builds each one on a machine of that kind and keeps the result as a workflow artifact.
 
+Pushing a tag named `dawn-<Chrome version>-<number>`, such as `dawn-159.0.8154.34-1`, also publishes the results as a [release](https://github.com/angelotadres/ntbd-deps/releases). The Chrome version must be the one the script pins, and the number tells rebuilds of it apart. A release holds `dawn-<target>.zip` for each target, `dawn-<target>-unstripped.zip` for macOS and Linux, and `SHA256SUMS` with the hash of each archive.
+
 ## License
 
-The recipes are under the [MIT license](LICENSE). Each library they build stays under its own project's license, and a copy of that license sits beside the library.
+The recipes are under the [MIT license](LICENSE). Each library they build stays under its own project's license, and a copy of that license sits beside the library, with the licenses of the projects compiled into it.
