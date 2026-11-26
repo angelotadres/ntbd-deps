@@ -31,6 +31,16 @@ jobs:
           - target: linux-arm64
             runner: ubuntu-24.04-arm
             script: dawn/build-linux.sh
+          - target: win-x64
+            runner: windows-2025
+            script: dawn/build.sh
+          - target: win-arm64
+            runner: windows-11-arm
+            script: dawn/build.sh
+    defaults:
+      run:
+        # On Windows this is Git Bash, which the script needs there.
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -20,9 +20,17 @@ On Linux, you need only Docker. `dawn/build-linux.sh` runs the same script in a 
 dawn/build-linux.sh
 ```
 
-Either way the build is for the processor of the machine it runs on. The library and Dawn's license land in `out/dawn/<target>/`, where `<target>` names the system and processor. The script ends by loading the library and creating a WebGPU instance with it, so a build that produces an unusable library fails.
+On Windows, you need Git for Windows, Visual Studio with its C++ tools, and Python 3. Run the script in Git Bash:
 
-The targets so far are `osx-arm64`, `osx-x64`, `linux-x64` and `linux-arm64`. The [Dawn workflow](.github/workflows/dawn.yml) builds each one on a machine of that kind and keeps the result as a workflow artifact.
+```bash
+dawn/build.sh
+```
+
+On macOS and Linux the build is for the processor of the machine it runs on. On Windows it is for the processor type of the Python that runs it, so an x64 Python on an arm64 machine gives an x64 library.
+
+The library and Dawn's license land in `out/dawn/<target>/`, where `<target>` names the system and processor. On Windows, `dxcompiler.dll` lands there too: Dawn's release settings use Microsoft's shader compiler for Direct3D 12, and Dawn loads it from beside its own library. The script ends by loading the library and creating a WebGPU instance with it, so a build that produces an unusable library fails.
+
+The targets are `osx-arm64`, `osx-x64`, `linux-x64`, `linux-arm64`, `win-x64` and `win-arm64`. The [Dawn workflow](.github/workflows/dawn.yml) builds each one on a machine of that kind and keeps the result as a workflow artifact.
 
 ## License
 
