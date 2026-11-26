@@ -1,4 +1,4 @@
-# Builds Dawn for each target with dawn/build.sh and keeps the result as a workflow artifact.
+# Builds Dawn for each target on a machine of that kind and keeps the result as a workflow artifact.
 name: Dawn
 
 on:
@@ -21,13 +21,21 @@ jobs:
         include:
           - target: osx-arm64
             runner: macos-15
+            script: dawn/build.sh
           - target: osx-x64
             runner: macos-15-intel
+            script: dawn/build.sh
+          - target: linux-x64
+            runner: ubuntu-24.04
+            script: dawn/build-linux.sh
+          - target: linux-arm64
+            runner: ubuntu-24.04-arm
+            script: dawn/build-linux.sh
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: dawn/build.sh
+      - run: ${{ matrix.script }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dawn-${{ matrix.target }}

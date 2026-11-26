@@ -4,7 +4,8 @@
 # <target> names the system and processor, such as osx-arm64.
 #
 # It needs git, a C++20 compiler and Python 3. CMake and Ninja are installed into work/ at pinned versions, so
-# a run here and a run in CI use the same ones.
+# a run here and a run in CI use the same ones. For Linux, run dawn/build-linux.sh, which runs this script in a
+# pinned container.
 # To adopt a new Dawn version: change `commit` and run this. It ends by loading the library it built.
 set -euo pipefail
 cd -P "$(dirname "$0")/.."
@@ -15,15 +16,29 @@ cmake_version=4.4.5
 ninja_version=1.13.2
 
 case "$(uname -s)-$(uname -m)" in
-  Darwin-arm64) target=osx-arm64 ;;
-  Darwin-x86_64) target=osx-x64 ;;
+  Darwin-arm64) target=osx-arm64 library=libwebgpu_dawn.dylib ;;
+  Darwin-x86_64) target=osx-x64 library=libwebgpu_dawn.dylib ;;
+  Linux-x86_64) target=linux-x64 library=libwebgpu_dawn.so ;;
+  Linux-aarch64) target=linux-arm64 library=libwebgpu_dawn.so ;;
   *) echo "dawn: no build for $(uname -s) $(uname -m) yet" >&2; exit 1 ;;
 esac
-library=libwebgpu_dawn.dylib
-# The oldest macOS the library runs on. Dawn's release build sets the same value.
+# The oldest macOS the library runs on; it has no effect on Linux. Dawn's release build sets the same value.
 export MACOSX_DEPLOYMENT_TARGET=13.0
 
 work=$PWD/work/dawn
+# Runs a command with its output in a log file, and shows the log only if the command fails: from the first
+# error when it names one, because compilers print pages of notes after it.
+logged() {
+  local log=$1 first
+  shift
+  "$@" > "$log" 2>&1 && return
+  if first=$(grep -n -m 1 -E 'FAILED:|error:' "$log"); then
+    tail -n "+${first%%:*}" "$log" | head -n 120 >&2
+  else
+    tail -n 60 "$log" >&2
+  fi
+  exit 1
+}
 rm -rf "$work" "out/dawn/$target"
 mkdir -p "$work" "out/dawn/$target"
 
@@ -40,14 +55,15 @@ git -C "$work/source" -c advice.detachedHead=false checkout --quiet FETCH_HEAD
 echo "dawn: configure for $target"
 # dawn-ci.cmake holds the settings of Dawn's own release build, including fetching Dawn's dependencies.
 # The rest asks for one shared library instead of static ones and leaves out everything that isn't the library.
-cmake -S "$work/source" -B "$work/build" -G Ninja -C "$work/source/.github/workflows/dawn-ci.cmake" \
+logged "$work/configure.log" \
+  cmake -S "$work/source" -B "$work/build" -G Ninja -C "$work/source/.github/workflows/dawn-ci.cmake" \
   -DCMAKE_BUILD_TYPE=Release \
   -DDAWN_BUILD_MONOLITHIC_LIBRARY=SHARED \
   -DDAWN_BUILD_SAMPLES=OFF -DDAWN_BUILD_TESTS=OFF -DDAWN_USE_GLFW=OFF \
-  -DTINT_BUILD_TESTS=OFF -DTINT_BUILD_CMD_TOOLS=OFF > "$work/configure.log"
+  -DTINT_BUILD_TESTS=OFF -DTINT_BUILD_CMD_TOOLS=OFF
 
 echo "dawn: build"
-cmake --build "$work/build" --target webgpu_dawn > "$work/build.log"
+logged "$work/build.log" cmake --build "$work/build" --target webgpu_dawn
 
 cp "$work/build/src/dawn/native/$library" "$work/source/LICENSE" "out/dawn/$target/"
 
