@@ -36,11 +36,13 @@ The result lands in `out/dawn/<target>/`, where `<target>` names the system and 
 - On Windows, `dxcompiler.dll`: Dawn's release settings use Microsoft's shader compiler for Direct3D 12, and Dawn loads it from beside its own library.
 - `LICENSE`, Dawn's license, and `THIRD-PARTY-NOTICES.txt`, the licenses of the projects compiled into the library. `dawn/notices.py` collects them from CMake's description of the build, and fails the build if one of those projects has no license file.
 
+`out/dawn/api/` holds `dawn.json`, the description of the library's API that Dawn generates its own header from.
+
 The script ends by loading the library and creating a WebGPU instance with it, so a build that produces an unusable library fails.
 
 The targets are `osx-arm64`, `osx-x64`, `linux-x64`, `linux-arm64`, `win-x64` and `win-arm64`. The [Dawn workflow](.github/workflows/dawn.yml) builds each one on a machine of that kind and keeps the result as a workflow artifact.
 
-Pushing a tag named `dawn-<Chrome version>-<number>`, such as `dawn-159.0.8154.34-1`, also publishes the results as a [release](https://github.com/angelotadres/ntbd-deps/releases). The Chrome version must be the one the script pins, and the number tells rebuilds of it apart. A release holds `dawn-<target>.zip` for each target, `dawn-<target>-unstripped.zip` for macOS and Linux, and `SHA256SUMS` with the hash of each archive.
+Pushing a tag named `dawn-<Chrome version>-<number>`, such as `dawn-159.0.8154.34-1`, also publishes the results as a [release](https://github.com/angelotadres/ntbd-deps/releases). The Chrome version must be the one the script pins, and the number tells rebuilds of it apart. A release holds `dawn-<target>.zip` for each target, `dawn-<target>-unstripped.zip` for macOS and Linux, `dawn.json`, and `SHA256SUMS` with the hash of each of those files.
 
 ## License
 

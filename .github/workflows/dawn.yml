@@ -54,7 +54,8 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dawn-${{ matrix.target }}
-          # The folder for the target and, on macOS and Linux, the one with the unstripped library.
+          # The folder for the target, the one with the API description and, on macOS and Linux, the one with
+          # the unstripped library.
           path: out/dawn/
           if-no-files-found: error
 
@@ -72,7 +73,6 @@ jobs:
         with:
           pattern: dawn-*
           path: built
-          merge-multiple: true
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -83,11 +83,18 @@ jobs:
             "dawn-$chrome"-*) ;;
             *) echo "dawn: the tag $TAG is not for Chrome $chrome, which dawn/build.sh pins" >&2; exit 1 ;;
           esac
-          # One archive for each folder a build produced, with the folder's files at the archive's top level.
+          # One archive for each folder with libraries that a build produced, with the folder's files at the
+          # archive's top level. The API description is released once, after checking that every build has
+          # the same one.
           mkdir release
-          for folder in built/*/; do
-            (cd "$folder" && zip -q -X "$GITHUB_WORKSPACE/release/dawn-$(basename "$folder").zip" *)
+          for folder in built/*/*/; do
+            if [ "$(basename "$folder")" = api ]; then
+              cmp "$folder/dawn.json" built/dawn-osx-arm64/api/dawn.json
+            else
+              (cd "$folder" && zip -q -X "$GITHUB_WORKSPACE/release/dawn-$(basename "$folder").zip" *)
+            fi
           done
-          (cd release && sha256sum *.zip > SHA256SUMS && cat SHA256SUMS)
+          cp built/dawn-osx-arm64/api/dawn.json release/
+          (cd release && sha256sum *.zip dawn.json > SHA256SUMS && cat SHA256SUMS)
           gh release create "$TAG" release/* --verify-tag --title "Dawn from Chrome $chrome" \
-            --notes "Dawn at commit $commit, the one Chrome $chrome is built with, as one shared library for each target. An archive named unstripped holds a library with its symbol table."
+            --notes "Dawn at commit $commit, the one Chrome $chrome is built with, as one shared library for each target. An archive named unstripped holds a library with its symbol table. dawn.json is Dawn's description of the libraries' API."

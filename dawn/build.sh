@@ -4,6 +4,7 @@
 # such as osx-arm64. It holds the library, Dawn's license and the licenses of the projects compiled into the
 # library. On Windows it also holds the shader compiler Dawn loads. On macOS and Linux the library is stripped
 # of its symbol table, and out/dawn/<target>-unstripped/ holds it as built, for reading a crash inside Dawn.
+# out/dawn/api/ holds dawn.json, the description of the library's API that Dawn generates its own header from.
 #
 # It needs git, a C++20 compiler and Python 3. CMake and Ninja are installed into work/ at pinned versions, so
 # a run here and a run in CI use the same ones. For Linux, run dawn/build-linux.sh, which runs this script in a
@@ -61,8 +62,8 @@ logged() {
   fi
   exit 1
 }
-rm -rf "$work" "out/dawn/$target" "out/dawn/$target-unstripped"
-mkdir -p "$work" "out/dawn/$target"
+rm -rf "$work" "out/dawn/$target" "out/dawn/$target-unstripped" out/dawn/api
+mkdir -p "$work" "out/dawn/$target" out/dawn/api
 
 echo "dawn: install CMake $cmake_version and Ninja $ninja_version into work/"
 "$python" -m venv "$work/tools"
@@ -99,6 +100,7 @@ logged "$work/build.log" cmake --build "$work/build" --config Release --target "
 
 for file in "${files[@]}"; do cp "$work/build/$built/$file" "out/dawn/$target/"; done
 cp "$work/source/LICENSE" "out/dawn/$target/"
+cp "$work/source/src/dawn/dawn.json" out/dawn/api/
 python dawn/notices.py "$work/source" "$work/build" "out/dawn/$target/THIRD-PARTY-NOTICES.txt" "${targets[@]}"
 if [ "${#strip[@]}" -gt 0 ]; then
   mkdir "out/dawn/$target-unstripped"
